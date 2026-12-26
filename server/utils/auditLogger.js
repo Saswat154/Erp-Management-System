@@ -1,6 +1,6 @@
-const pool = require('../config/db');
+const { pool } = require('../config/db');
 
-async function logAudit({ userId, action, entityType, entityId = null, details = null, ipAddress = null }) {
+const logAudit = async ({ userId, action, entityType, entityId = null, details = '', ipAddress = null }) => {
   try {
     await pool.query(
       'INSERT INTO audit_logs (user_id, action, entity_type, entity_id, details, ip_address) VALUES (?, ?, ?, ?, ?, ?)',
@@ -9,6 +9,17 @@ async function logAudit({ userId, action, entityType, entityId = null, details =
   } catch (err) {
     console.error('Audit log error:', err.message);
   }
-}
+};
 
-module.exports = { logAudit };
+const createNotification = async ({ userId = null, roleTarget = null, type = 'system', title, message }) => {
+  try {
+    await pool.query(
+      'INSERT INTO notifications (user_id, role_target, type, title, message) VALUES (?, ?, ?, ?, ?)',
+      [userId, roleTarget, type, title, message]
+    );
+  } catch (err) {
+    console.error('Notification error:', err.message);
+  }
+};
+
+module.exports = { logAudit, createNotification };

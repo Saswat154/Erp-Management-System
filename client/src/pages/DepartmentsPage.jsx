@@ -1,73 +1,84 @@
 import { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
-import api from '../services/api';
 import DataTable from '../components/common/DataTable';
 import Modal from '../components/common/Modal';
+import api from '../services/api';
 import { useToast } from '../context/ToastContext';
 
 export default function DepartmentsPage() {
   const [departments, setDepartments] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState({ name: '', code: '', description: '' });
   const { addToast } = useToast();
 
-  const loadData = () => api.get('/departments').then((res) => setDepartments(res.data.data));
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      const res = await api.get('/hr/departments');
+      setDepartments(res.data.data);
+    } catch {
+      addToast('Failed to load departments', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    loadData().catch(() => addToast('Failed to load departments', 'error'));
+    fetchData();
   }, []);
 
-  const handleSubmit = async (e) => {
+  const handleCreate = async (e) => {
     e.preventDefault();
     try {
-      await api.post('/departments', form);
-      addToast('Department created.');
+      await api.post('/hr/departments', form);
+      addToast('Department created', 'success');
       setModalOpen(false);
       setForm({ name: '', code: '', description: '' });
-      loadData();
+      fetchData();
     } catch (err) {
-      addToast(err.response?.data?.message || 'Failed to create department', 'error');
+      addToast(err.response?.data?.message || 'Error creating department', 'error');
     }
   };
 
   const columns = [
-    { key: 'code', label: 'Code' },
-    { key: 'name', label: 'Department Name' },
-    { key: 'head_name', label: 'Department Head' },
-    { key: 'employee_count', label: 'Active Employees' },
-    { key: 'description', label: 'Description' },
+    { header: 'Code', accessor: 'code' },
+    { header: 'Department Name', accessor: 'name' },
+    { header: 'Head', accessor: 'head_name', render: (r) => r.head_name || '—' },
+    { header: 'Active Employees', accessor: 'employee_count' },
+    { header: 'Description', accessor: 'description', render: (r) => r.description || '—' },
   ];
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-[#F8FAFC]">Departments</h1>
+          <h2 className="text-2xl font-bold">Departments</h2>
           <p className="text-sm text-[#94A3B8]">Organize teams and department heads</p>
         </div>
-        <button onClick={() => setModalOpen(true)} className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#6366F1] hover:bg-[#5558E6] text-white text-sm font-medium">
+        <button onClick={() => setModalOpen(true)} className="px-4 py-2 bg-[#6366F1] hover:bg-[#5558E6] rounded-xl text-sm font-medium flex items-center gap-2">
           <Plus className="w-4 h-4" /> Add Department
         </button>
       </div>
 
-      <DataTable columns={columns} data={departments} searchPlaceholder="Search departments..." />
+      <DataTable columns={columns} data={departments} loading={loading} searchPlaceholder="Search departments..." />
 
-      <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title="New Department">
-        <form onSubmit={handleSubmit} className="space-y-4">
+      <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title="Create Department">
+        <form onSubmit={handleCreate} className="space-y-4">
           <div>
             <label className="block text-xs text-[#94A3B8] mb-1">Department Name</label>
-            <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="w-full px-3 py-2 bg-[#090D18] border border-slate-800 rounded-xl text-sm text-white" />
+            <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="w-full px-3 py-2 bg-[#090D18] border border-slate-800 rounded-xl text-sm" />
           </div>
           <div>
-            <label className="block text-xs text-[#94A3B8] mb-1">Code (e.g. ENG, HR)</label>
-            <input required value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} className="w-full px-3 py-2 bg-[#090D18] border border-slate-800 rounded-xl text-sm text-white" />
+            <label className="block text-xs text-[#94A3B8] mb-1">Code</label>
+            <input required value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="e.g. ENG" className="w-full px-3 py-2 bg-[#090D18] border border-slate-800 rounded-xl text-sm" />
           </div>
           <div>
             <label className="block text-xs text-[#94A3B8] mb-1">Description</label>
-            <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="w-full px-3 py-2 bg-[#090D18] border border-slate-800 rounded-xl text-sm text-white" rows={3} />
+            <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="w-full px-3 py-2 bg-[#090D18] border border-slate-800 rounded-xl text-sm" />
           </div>
-          <button type="submit" className="w-full py-2.5 rounded-xl bg-[#6366F1] hover:bg-[#5558E6] text-white text-sm font-semibold">
-            Create Department
+          <button type="submit" className="w-full py-2.5 bg-[#6366F1] hover:bg-[#5558E6] rounded-xl text-sm font-medium">
+            Save Department
           </button>
         </form>
       </Modal>

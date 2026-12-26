@@ -1,27 +1,28 @@
 const express = require('express');
-const { body } = require('express-validator');
-const { getFinanceSummary, getExpenses, createExpense, getPayments } = require('../controllers/financeController');
-const { authenticate } = require('../middleware/authMiddleware');
+const {
+  getFinanceSummary,
+  getExpenses,
+  createExpense,
+  getPayments,
+  getPayroll,
+  createPayroll,
+  markPayrollPaid,
+} = require('../controllers/financeController');
+const { protect } = require('../middleware/authMiddleware');
 const { authorizeRoles } = require('../middleware/roleMiddleware');
-const { validateRequest } = require('../middleware/errorMiddleware');
 
 const router = express.Router();
+router.use(protect);
 
-router.use(authenticate, authorizeRoles('Super Admin'));
+// Finance
+router.get('/summary', authorizeRoles('Super Admin'), getFinanceSummary);
+router.get('/expenses', authorizeRoles('Super Admin'), getExpenses);
+router.post('/expenses', authorizeRoles('Super Admin'), createExpense);
+router.get('/payments', authorizeRoles('Super Admin'), getPayments);
 
-router.get('/summary', getFinanceSummary);
-router.get('/expenses', getExpenses);
-router.post(
-  '/expenses',
-  [
-    body('title').trim().notEmpty().withMessage('Title is required'),
-    body('category').trim().notEmpty().withMessage('Category is required'),
-    body('amount').isFloat({ gt: 0 }).withMessage('Amount must be greater than 0'),
-    body('expense_date').notEmpty().withMessage('Expense date is required'),
-  ],
-  validateRequest,
-  createExpense
-);
-router.get('/payments', getPayments);
+// Payroll
+router.get('/payroll', authorizeRoles('Super Admin', 'HR Manager'), getPayroll);
+router.post('/payroll', authorizeRoles('Super Admin', 'HR Manager'), createPayroll);
+router.put('/payroll/:id/pay', authorizeRoles('Super Admin', 'HR Manager'), markPayrollPaid);
 
 module.exports = router;

@@ -1,11 +1,11 @@
 const ExcelJS = require('exceljs');
 
-async function generateExcelBuffer(sheetName, columns, rows) {
+const exportToExcel = async ({ title, columns, rows, res, filename = 'report.xlsx' }) => {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'Nexora ERP';
   workbook.created = new Date();
 
-  const sheet = workbook.addWorksheet(sheetName);
+  const sheet = workbook.addWorksheet(title.slice(0, 31));
   sheet.columns = columns;
 
   // Style header row
@@ -16,12 +16,16 @@ async function generateExcelBuffer(sheetName, columns, rows) {
     pattern: 'solid',
     fgColor: { argb: 'FF1E293B' },
   };
-  headerRow.alignment = { vertical: 'middle', horizontal: 'left' };
 
-  rows.forEach((row) => sheet.addRow(row));
+  rows.forEach((row) => {
+    sheet.addRow(row);
+  });
 
-  const buffer = await workbook.xlsx.writeBuffer();
-  return Buffer.from(buffer);
-}
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename=${filename}`);
 
-module.exports = { generateExcelBuffer };
+  await workbook.xlsx.write(res);
+  res.end();
+};
+
+module.exports = { exportToExcel };

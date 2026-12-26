@@ -1,29 +1,29 @@
 const nodemailer = require('nodemailer');
 
-function createTransporter() {
+const createTransporter = () => {
   if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
     return null;
   }
   return nodemailer.createTransport({
-    host: process.env.SMTP_HOST || 'smtp.ethereal.email',
+    host: process.env.SMTP_HOST || 'smtp.gmail.com',
     port: Number(process.env.SMTP_PORT) || 587,
-    secure: process.env.SMTP_SECURE === 'true',
+    secure: Number(process.env.SMTP_PORT) === 465,
     auth: {
       user: process.env.SMTP_USER,
       pass: process.env.SMTP_PASS,
     },
   });
-}
+};
 
-async function sendEmail({ to, subject, html, attachments = [] }) {
+const sendEmail = async ({ to, subject, html, attachments = [] }) => {
   const transporter = createTransporter();
   if (!transporter) {
     console.log(`[Email Skipped - SMTP not configured] To: ${to} | Subject: ${subject}`);
-    return { sent: false, reason: 'SMTP credentials not configured in .env' };
+    return { sent: false, reason: 'SMTP not configured' };
   }
 
   const info = await transporter.sendMail({
-    from: process.env.EMAIL_FROM || 'Nexora ERP <noreply@nexoraerp.local>',
+    from: process.env.SMTP_FROM || process.env.SMTP_USER,
     to,
     subject,
     html,
@@ -31,6 +31,6 @@ async function sendEmail({ to, subject, html, attachments = [] }) {
   });
 
   return { sent: true, messageId: info.messageId };
-}
+};
 
 module.exports = { sendEmail };

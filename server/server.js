@@ -3,24 +3,18 @@ const cors = require('cors');
 const helmet = require('helmet');
 require('dotenv').config();
 
+const { testConnection } = require('./config/db');
 const { notFound, errorHandler } = require('./middleware/errorMiddleware');
 
 const authRoutes = require('./routes/authRoutes');
 const userRoutes = require('./routes/userRoutes');
-const dashboardRoutes = require('./routes/dashboardRoutes');
-const employeeRoutes = require('./routes/employeeRoutes');
-const departmentRoutes = require('./routes/departmentRoutes');
-const attendanceRoutes = require('./routes/attendanceRoutes');
-const leaveRoutes = require('./routes/leaveRoutes');
+const hrRoutes = require('./routes/hrRoutes');
 const inventoryRoutes = require('./routes/inventoryRoutes');
-const customerRoutes = require('./routes/customerRoutes');
-const supplierRoutes = require('./routes/supplierRoutes');
+const partyRoutes = require('./routes/partyRoutes');
 const salesRoutes = require('./routes/salesRoutes');
 const purchaseRoutes = require('./routes/purchaseRoutes');
 const financeRoutes = require('./routes/financeRoutes');
-const payrollRoutes = require('./routes/payrollRoutes');
-const reportRoutes = require('./routes/reportRoutes');
-const notificationRoutes = require('./routes/notificationRoutes');
+const systemRoutes = require('./routes/systemRoutes');
 
 const app = express();
 
@@ -31,28 +25,26 @@ app.use(
     credentials: true,
   })
 );
-app.use(express.json({ limit: '5mb' }));
+app.use(express.json());
 
-app.get('/api/health', (req, res) => {
-  res.json({ success: true, status: 'Nexora ERP API is running', timestamp: new Date().toISOString() });
+app.get('/api/health', async (req, res) => {
+  const dbOk = await testConnection();
+  res.json({
+    success: true,
+    service: 'Nexora ERP API',
+    database: dbOk ? 'connected' : 'disconnected',
+  });
 });
 
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
-app.use('/api/dashboard', dashboardRoutes);
-app.use('/api/employees', employeeRoutes);
-app.use('/api/departments', departmentRoutes);
-app.use('/api/attendance', attendanceRoutes);
-app.use('/api/leaves', leaveRoutes);
+app.use('/api/hr', hrRoutes);
 app.use('/api/inventory', inventoryRoutes);
-app.use('/api/customers', customerRoutes);
-app.use('/api/suppliers', supplierRoutes);
+app.use('/api/parties', partyRoutes);
 app.use('/api/sales', salesRoutes);
 app.use('/api/purchases', purchaseRoutes);
 app.use('/api/finance', financeRoutes);
-app.use('/api/payroll', payrollRoutes);
-app.use('/api/reports', reportRoutes);
-app.use('/api/notifications', notificationRoutes);
+app.use('/api/system', systemRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

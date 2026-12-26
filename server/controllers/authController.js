@@ -1,115 +1,122 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const pool = require('../config/db');
-const { asyncHandler } = require('../middleware/errorMiddleware');
+const { validationResult } = require('express-validator');
+const { pool } = require('../config/db');
 const { logAudit } = require('../utils/auditLogger');
 
-const login = asyncHandler(async (req, res) => {
-  const { email, password } = req.body;
-
-  const [rows] = await pool.query(
-    `SELECT u.id, u.name, u.email, u.password_hash, u.role_id, u.is_active, r.name AS role_name
-     FROM users u
-     JOIN roles r ON u.role_id = r.id
-     WHERE u.email = ?`,
-    [email]
-  );
-
-  if (rows.length === 0) {
-    return res.status(401).json({ success: false, message: 'Invalid email or password.' });
-  }
-
-  const user = rows[0];
-  if (!user.is_active) {
-    return res.status(403).json({ success: false, message: 'Your account has been deactivated.' });
-  }
-
-  const isMatch = await bcrypt.compare(password, user.password_hash);
-  if (!isMatch) {
-    return res.status(401).json({ success: false, message: 'Invalid email or password.' });
-  }
-
-  await pool.query('UPDATE users SET last_login = NOW() WHERE id = ?', [user.id]);
-
-  const token = jwt.sign(
-    { id: user.id, role: user.role_name },
+const generateToken = (user) => {
+  return jwt.sign(
+    { id: user.id, email: user.email, role: user.role },
     process.env.JWT_SECRET,
-    { expiresIn: process.env.JWT_EXPIRES_IN || '24h' }
+    { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
   );
+};
 
-  await logAudit({
-    userId: user.id,
-    action: 'LOGIN',
-    entityType: 'user',
-    entityId: user.id,
-    details: `User ${user.email} logged in`,
-    ipAddress: req.ip,
-  });
+exports.login = async (req, res, next) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ success: false, message: errors.array()[0].msg });
+    }
 
-  res.json({
-    success: true,
-    token,
-    user: {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      role_id: user.role_id,
-      role_name: user.role_name,
-    },
-  });
-});
+    const { email, password } = req.body;
+    const [rows] = await pool.query(
+      `SELECT u.id, u.name, u.email, u.password_hash, u.is_active, r.name AS role
+       FROM users u
+       JOIN roles r ON u.role_id = r.id
+       WHERE u.email = ?`,
+      [email]
+    );
 
-const getMe = asyncHandler(async (req, res) => {
-  const [rows] = await pool.query(
-    `SELECT u.id, u.name, u.email, u.role_id, r.name AS role_name, u.is_active, u.last_login, u.created_at
-     FROM users u
-     JOIN roles r ON u.role_id = r.id
-     WHERE u.id = ?`,
-    [req.user.id]
-  );
-  res.json({ success: true, data: rows[0] });
-});
+    if (rows.length === 0) {
+      return res.status(401).json({ success: false, message: 'Invalid email or password' });
+    }
 
-const updateProfile = asyncHandler(async (req, res) => {
-  const { name } = req.body;
-  await pool.query('UPDATE users SET name = ? WHERE id = ?', [name, req.user.id]);
-  res.json({ success: true, message: 'Profile updated successfully.' });
-});
+    const user = rows[0];
+    if (!user.is_active) {
+      return res.status(403).json({ success: false, message: 'Account is deactivated. Contact Super Admin.' });
+    }
 
-const changePassword = asyncHandler(async (req, res) => {
-  const { currentPassword, newPassword } = req.body;
-  const [rows] = await pool.query('SELECT password_hash FROM users WHERE id = ?', [req.user.id]);
+    const isMatch = await bcrypt.compare(password, user.password_hash);
+    if (!isMatch) {
+      return res.status(401).json({ success: false, message: 'Invalid email or password' });
+    }
 
-  const isMatch = await bcrypt.compare(currentPassword, rows[0].password_hash);
-  if (!isMatch) {
-    return res.status(400).json({ success: false, message: 'Current password is incorrect.' });
+    await pool.query('UPDATE users SET last_login = NOW() WHERE id = ?', [user.id]);
+    await logAudit({
+      userId: user.id,
+      action: 'LOGIN',
+      entityType: 'user',
+      entityId: user.id,
+      details: `User ${user.email} logged in`,
+      ipAddress: req.ip,
+    });
+
+    const token = generateToken(user);
+    res.json({
+      success: true,
+      token,
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+      },
+    });
+  } catch (err) {
+    next(err);
   }
+};
 
-  const newHash = await bcrypt.hash(newPassword, 12);
-  await pool.query('UPDATE users SET password_hash = ? WHERE id = ?', [newHash, req.user.id]);
+exports.getMe = async (req, res, next) => {
+  try {
+    res.json({ success: true, user: req.user });
+  } catch (err) {
+    next(err);
+  }
+};
 
-  await logAudit({
-    userId: req.user.id,
-    action: 'CHANGE_PASSWORD',
-    entityType: 'user',
-    entityId: req.user.id,
-    details: 'User changed their password',
-    ipAddress: req.ip,
-  });
+exports.updateProfile = async (req, res, next) => {
+  try {
+    const { name } = req.body;
+    if (!name || !name.trim()) {
+      return res.status(400).json({ success: false, message: 'Name is required' });
+    }
+    await pool.query('UPDATE users SET name = ? WHERE id = ?', [name.trim(), req.user.id]);
+    res.json({ success: true, message: 'Profile updated', user: { ...req.user, name: name.trim() } });
+  } catch (err) {
+    next(err);
+  }
+};
 
-  res.json({ success: true, message: 'Password changed successfully.' });
-});
+exports.changePassword = async (req, res, next) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    if (!currentPassword || !newPassword || newPassword.length < 6) {
+      return res.status(400).json({ success: false, message: 'Valid current password and new password (min 6 chars) required' });
+    }
 
-const logout = asyncHandler(async (req, res) => {
-  await logAudit({
-    userId: req.user.id,
-    action: 'LOGOUT',
-    entityType: 'user',
-    entityId: req.user.id,
-    details: `User ${req.user.email} logged out`,
-    ipAddress: req.ip,
-  });
-  res.json({ success: true, message: 'Logged out successfully.' });
-});
+    const [rows] = await pool.query('SELECT password_hash FROM users WHERE id = ?', [req.user.id]);
+    const isMatch = await bcrypt.compare(currentPassword, rows[0].password_hash);
+    if (!isMatch) {
+      return res.status(400).json({ success: false, message: 'Current password is incorrect' });
+    }
 
-module.exports = { login, getMe, updateProfile, changePassword, logout };
+    const salt = await bcrypt.genSalt(10);
+    const newHash = await bcrypt.hash(newPassword, salt);
+    await pool.query('UPDATE users SET password_hash = ? WHERE id = ?', [newHash, req.user.id]);
+
+    await logAudit({
+      userId: req.user.id,
+      action: 'CHANGE_PASSWORD',
+      entityType: 'user',
+      entityId: req.user.id,
+      details: 'User changed their password',
+      ipAddress: req.ip,
+    });
+
+    res.json({ success: true, message: 'Password updated successfully' });
+  } catch (err) {
+    next(err);
+  }
+};

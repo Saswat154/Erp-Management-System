@@ -1,16 +1,16 @@
-# Nexora ERP — Enterprise Resource Planning System
+# Nexora ERP — Enterprise Resource Planning Management System
 
-A full-stack, dark-themed ERP Management System built with **React (Vite)**, **Tailwind CSS**, **Node.js**, **Express.js**, and **MySQL**.
+A full-stack, dark-themed ERP Management System built with **React (Vite + Tailwind CSS)**, **Node.js + Express.js**, and **MySQL**.
 
 ## Tech Stack
-- **Frontend:** React.js (Vite), JavaScript (JSX), Tailwind CSS, React Router DOM, Axios, Lucide React, Recharts
-- **Backend:** Node.js, Express.js, JWT, bcryptjs, express-validator, Helmet, CORS, express-rate-limit, PDFKit, ExcelJS, Nodemailer
-- **Database:** MySQL (`mysql2`)
+- **Frontend:** React 19, Vite, Tailwind CSS v4, React Router DOM, Axios, Lucide React, Recharts
+- **Backend:** Node.js, Express.js, JWT, bcryptjs, express-validator, Helmet, CORS, PDFKit, ExcelJS, Nodemailer
+- **Database:** MySQL 8.0 (`mysql2` connection pool + transactions)
 
-## Local Setup (Windows / VS Code)
+## Local Setup (Windows)
 
 ### 1. Configure Environment Variables
-Edit `server/.env` and set your local MySQL credentials:
+Edit `server/.env` and set your MySQL root password (and optional SMTP credentials for email):
 ```env
 DB_HOST=localhost
 DB_PORT=3306
@@ -19,29 +19,27 @@ DB_PASSWORD=your_mysql_password
 DB_NAME=nexora_erp
 ```
 
-### 2. Initialize MySQL Database & Seed Data
-```bash
+### 2. Initialize MySQL Database & Create Super Admin
+```powershell
 cd server
-npm install
-node scripts/setupDb.js
+node scripts/initDb.js
+node scripts/createAdmin.js "System Super Admin" "admin@nexoraerp.local" "Admin@123456"
 ```
 
-### 3. Create Initial Super Admin
-```bash
-node scripts/createAdmin.js "Super Admin" "admin@nexoraerp.local" "Admin@123456"
-```
-
-### 4. Start Backend Server (http://localhost:5000)
-```bash
+### 3. Start Backend Server
+```powershell
 cd server
-npm run dev
+npm start
+# Runs on http://localhost:5000
 ```
 
-### 5. Start Frontend Dev Server (http://localhost:5173)
-```bash
+### 4. Start Frontend Dev Server
+```powershell
 cd client
-npm install
 npm run dev
+# Runs on http://localhost:5173
 ```
 
-Open **http://localhost:5173** in your browser and sign in with your Super Admin credentials.
+## Default Super Admin Login
+- **Email:** `admin@nexoraerp.local`
+- **Password:** `Admin@123456`

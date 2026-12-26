@@ -13,4 +13,16 @@ const pool = mysql.createPool({
   decimalNumbers: true,
 });
 
-module.exports = pool;
+const testConnection = async () => {
+  try {
+    const conn = await pool.getConnection();
+    await conn.ping();
+    conn.release();
+    return true;
+  } catch (err) {
+    console.error('MySQL connection error:', err.message);
+    return false;
+  }
+};
+
+module.exports = { pool, testConnection };
