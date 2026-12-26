@@ -5,9 +5,10 @@ const { pool } = require('../config/db');
 const { logAudit } = require('../utils/auditLogger');
 
 const generateToken = (user) => {
+  const secret = process.env.JWT_SECRET || 'nexora_erp_dev_secret_key_2026';
   return jwt.sign(
     { id: user.id, email: user.email, role: user.role },
-    process.env.JWT_SECRET,
+    secret,
     { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
   );
 };
