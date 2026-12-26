@@ -43,3 +43,8 @@ npm run dev
 ## Default Super Admin Login
 - **Email:** `admin@nexoraerp.local`
 - **Password:** `Admin@123456`
+
+## Screenshots
+
+### Login Page
+![Nexora ERP Login](screenshots/login.png)
